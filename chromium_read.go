@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -202,8 +203,28 @@ func chromiumResolveStoresFromUserDataDir(b Browser, userDataDir string) ([]chro
 		return chromiumProbeDefaultStores(b, userDataDir), []string{fmt.Sprintf("sweetcookie: failed to parse Local State (%s): %v", userDataDir, err)}
 	}
 
+	profDirs := make([]string, 0, len(localState.Profile.InfoCache))
+	for profDir := range localState.Profile.InfoCache {
+		profDirs = append(profDirs, profDir)
+	}
+	// InfoCache is a JSON object, so its map order changes between calls.
+	// The directory named Default is the profile Chrome creates first.
+	slices.SortFunc(profDirs, func(a, b string) int {
+		if a == b {
+			return 0
+		}
+		if a == "Default" {
+			return -1
+		}
+		if b == "Default" {
+			return 1
+		}
+		return strings.Compare(a, b)
+	})
+
 	var out []chromiumStore
-	for profDir, prof := range localState.Profile.InfoCache {
+	for _, profDir := range profDirs {
+		prof := localState.Profile.InfoCache[profDir]
 		out = append(out, chromiumStoresForProfileDir(b, userDataDir, profDir, prof.Name, prof.IsUsingDefaultName)...)
 	}
 	return out, nil
