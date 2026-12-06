@@ -26,7 +26,8 @@ func readChromiumCookies(ctx context.Context, vendor chromiumVendor, profileOver
 
 	metaHosts := originsToHosts(origins)
 
-	decrypt, decryptWarnings := chromiumDecryptor(vendor, stores, opts.Timeout)
+	secretArgs, _ := linuxLibsecretLookupArgs(vendor.browser)
+	decrypt, decryptWarnings := chromiumDecryptor(vendor, stores, opts.Timeout, secretArgs)
 	warnings = append(warnings, decryptWarnings...)
 
 	var out []Cookie

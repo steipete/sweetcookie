@@ -20,8 +20,8 @@ const (
 	linuxKeyringBasic   linuxKeyringBackend = "basic"
 )
 
-func chromiumDecryptor(vendor chromiumVendor, _ []chromiumStore, timeout time.Duration) (chromiumDecryptFunc, []string) {
-	password, warnings := linuxChromiumSafeStoragePassword(vendor, timeout)
+func chromiumDecryptor(vendor chromiumVendor, _ []chromiumStore, timeout time.Duration, secretArgs []string) (chromiumDecryptFunc, []string) {
+	password, warnings := linuxChromiumSafeStoragePassword(vendor, timeout, secretArgs)
 
 	v10Key := chromiumDeriveAESCBCKey("peanuts", chromiumAESCBCIterationsLinux)
 	emptyKey := chromiumDeriveAESCBCKey("", chromiumAESCBCIterationsLinux)
@@ -55,7 +55,7 @@ func chromiumDecryptor(vendor chromiumVendor, _ []chromiumStore, timeout time.Du
 	}, warnings
 }
 
-func linuxChromiumSafeStoragePassword(vendor chromiumVendor, timeout time.Duration) (password string, warnings []string) {
+func linuxChromiumSafeStoragePassword(vendor chromiumVendor, timeout time.Duration, secretArgs []string) (password string, warnings []string) {
 	// Escape hatch for deterministic tooling/CI.
 	if override, ok := chromiumSafeStoragePasswordOverride(vendor.browser); ok {
 		return override, nil
@@ -70,6 +70,9 @@ func linuxChromiumSafeStoragePassword(vendor chromiumVendor, timeout time.Durati
 	case linuxKeyringBasic:
 		return "", nil
 	case linuxKeyringGnome:
+		if pw, err := linuxSecretToolLookupArgs(timeout, secretArgs); err == nil {
+			return pw, nil
+		}
 		if pw, err := keyring.Get(vendor.safeStorageService, vendor.safeStorageAccount); err == nil && strings.TrimSpace(pw) != "" {
 			return strings.TrimSpace(pw), nil
 		}
@@ -119,14 +122,25 @@ func chooseLinuxKeyringBackend() linuxKeyringBackend {
 }
 
 func linuxSecretToolLookup(timeout time.Duration, service string, account string) (string, error) {
+	return linuxSecretToolLookupArgs(timeout, []string{"lookup", "service", service, "account", account})
+}
+
+func linuxSecretToolLookupArgs(timeout time.Duration, args []string) (string, error) {
+	if len(args) == 0 {
+		return "", fmt.Errorf("secret-tool args are empty")
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
-	stdout, _, err := execCapture(ctx, "secret-tool", []string{"lookup", "service", service, "account", account})
+	stdout, _, err := execCapture(ctx, "secret-tool", args)
 	if err != nil {
 		return "", err
 	}
-	return strings.TrimSpace(stdout), nil
+	password := strings.TrimSpace(stdout)
+	if password == "" {
+		return "", fmt.Errorf("secret-tool returned an empty password")
+	}
+	return password, nil
 }
 
 func linuxKWalletLookup(timeout time.Duration, service string, account string) (string, error) {

@@ -84,7 +84,7 @@ func TestChromiumDecryptor_EmptyPassword(t *testing.T) {
 	}
 	t.Setenv("PATH", binDir+":"+os.Getenv("PATH"))
 
-	_, warnings := chromiumDecryptor(chromiumVendorForBrowser(BrowserChrome), nil, 50*time.Millisecond)
+	_, warnings := chromiumDecryptor(chromiumVendorForBrowser(BrowserChrome), nil, 50*time.Millisecond, nil)
 	if len(warnings) == 0 {
 		t.Fatal("expected warnings")
 	}
