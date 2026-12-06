@@ -98,7 +98,7 @@ func TestChromiumDecryptor_HeliumKeychainServiceAccount(t *testing.T) {
 	t.Setenv("PATH", binDir+":"+os.Getenv("PATH"))
 	t.Setenv("SECURITY_ARGS_FILE", argsPath)
 
-	decrypt, warnings := chromiumDecryptor(chromiumVendorForBrowser(BrowserHelium), nil, time.Second)
+	decrypt, warnings := chromiumDecryptor(chromiumVendorForBrowser(BrowserHelium), nil, time.Second, nil)
 	if decrypt == nil || len(warnings) != 0 {
 		t.Fatalf("unexpected decryptor result: decrypt=%v warnings=%v", decrypt != nil, warnings)
 	}

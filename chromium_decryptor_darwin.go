@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-func chromiumDecryptor(vendor chromiumVendor, _ []chromiumStore, timeout time.Duration) (chromiumDecryptFunc, []string) {
+func chromiumDecryptor(vendor chromiumVendor, _ []chromiumStore, timeout time.Duration, _ []string) (chromiumDecryptFunc, []string) {
 	password, ok := chromiumSafeStoragePasswordOverride(vendor.browser)
 	if !ok {
 		var err error

@@ -22,7 +22,7 @@ var chromiumDPAPIPrefix = [...]byte{
 	1, 0, 0, 0, 208, 140, 157, 223, 1, 21, 209, 17, 140, 122, 0, 192, 79, 194, 151, 235,
 } // 0x01000000D08C9DDF0115D1118C7A00C04FC297EB
 
-func chromiumDecryptor(vendor chromiumVendor, stores []chromiumStore, _ time.Duration) (chromiumDecryptFunc, []string) {
+func chromiumDecryptor(vendor chromiumVendor, stores []chromiumStore, _ time.Duration, _ []string) (chromiumDecryptFunc, []string) {
 	userDataDir := ""
 	for _, st := range stores {
 		if st.userData != "" {
