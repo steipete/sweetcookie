@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -27,8 +28,8 @@ func TestChromiumProbeDefaultStoresAndProfileDirOverride(t *testing.T) {
 	}
 
 	stores := chromiumProbeDefaultStores(BrowserChrome, userData)
-	if len(stores) != 2 {
-		t.Fatalf("want 2 stores got %d", len(stores))
+	if len(stores) != 1 || !strings.HasSuffix(stores[0].cookiesDB, filepath.Join("Network", "Cookies")) {
+		t.Fatalf("want the Network/Cookies store, got %#v", stores)
 	}
 
 	stores = chromiumResolveFromProfileDir(BrowserChrome, profileDir)

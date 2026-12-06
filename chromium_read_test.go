@@ -178,3 +178,32 @@ func timeToChromiumExpiresUTC(t time.Time) int64 {
 	const unixEpochDiffMicros = int64(11644473600000000)
 	return unixEpochDiffMicros + (t.UnixNano() / 1000)
 }
+
+func TestChromiumStoresForProfileDirPrefersNetworkCookies(t *testing.T) {
+	root := t.TempDir()
+	prof := "Default"
+	network := filepath.Join(root, prof, "Network", "Cookies")
+	legacy := filepath.Join(root, prof, "Cookies")
+	if err := os.MkdirAll(filepath.Dir(network), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(network, []byte("network"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacy, []byte("legacy"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	stores := chromiumStoresForProfileDir(BrowserChrome, root, prof, "Default", true)
+	if len(stores) != 1 || stores[0].cookiesDB != network {
+		t.Fatalf("stores = %#v, want only %s", stores, network)
+	}
+
+	if err := os.Remove(network); err != nil {
+		t.Fatal(err)
+	}
+	stores = chromiumStoresForProfileDir(BrowserChrome, root, prof, "Default", true)
+	if len(stores) != 1 || stores[0].cookiesDB != legacy {
+		t.Fatalf("stores = %#v, want only %s", stores, legacy)
+	}
+}

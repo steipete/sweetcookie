@@ -215,22 +215,24 @@ func chromiumProbeDefaultStores(b Browser, userDataDir string) []chromiumStore {
 
 func chromiumStoresForProfileDir(b Browser, userDataDir string, profDir string, profName string, isDefault bool) []chromiumStore {
 	_ = b
-	var out []chromiumStore
+	// Chrome leaves the pre-migration Cookies file in place after moving
+	// the live database to Network/Cookies. Reading both returns cookies
+	// the browser has already deleted.
 	candidates := []string{
 		filepath.Join(userDataDir, profDir, "Network", "Cookies"),
 		filepath.Join(userDataDir, profDir, "Cookies"),
 	}
 	for _, p := range candidates {
 		if fileExists(p) {
-			out = append(out, chromiumStore{
+			return []chromiumStore{{
 				cookiesDB: p,
 				userData:  userDataDir,
 				profile:   profName,
 				isDefault: isDefault,
-			})
+			}}
 		}
 	}
-	return out
+	return nil
 }
 
 func chromiumResolveStoreFromOverride(b Browser, override string) ([]chromiumStore, []string) {
