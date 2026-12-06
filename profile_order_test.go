@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -11,7 +12,19 @@ func TestGet_ChromiumDefaultProfileWinsStableDedupe(t *testing.T) {
 	t.Setenv("GOOKIE_CHROME_SAFE_STORAGE_PASSWORD", "pw")
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	userData := filepath.Join(home, "Library", "Application Support", "Google", "Chrome")
+	var userData string
+	switch runtime.GOOS {
+	case "windows":
+		local := filepath.Join(home, "LocalAppData")
+		t.Setenv("LOCALAPPDATA", local)
+		userData = filepath.Join(local, "Google", "Chrome", "User Data")
+	case "darwin":
+		userData = filepath.Join(home, "Library", "Application Support", "Google", "Chrome")
+	default:
+		config := filepath.Join(home, "config")
+		t.Setenv("XDG_CONFIG_HOME", config)
+		userData = filepath.Join(config, "google-chrome")
+	}
 	writeProfile := func(dir, value string) {
 		t.Helper()
 		dbPath := filepath.Join(userData, dir, "Network", "Cookies")
