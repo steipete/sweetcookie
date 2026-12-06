@@ -78,7 +78,7 @@ result, err := sweetcookie.Get(context.Background(), sweetcookie.Options{
 
 Helium is not part of `DefaultBrowsers()`; request it with `BrowserHelium`. Linux Firefox discovery checks the legacy `~/.mozilla/firefox` root first, then Snap, Flatpak, and XDG configuration roots; duplicate cookies keep legacy precedence. `XDG_CONFIG_HOME` must be absolute, otherwise `~/.config` is used. Firefox Multi-Account Container metadata is exposed through `Cookie.Container`: `ID` is Firefox's `userContextId`, and `Name` comes from `containers.json`. Cookies from different containers remain distinct.
 
-Linux Chromium discovery also checks `~/snap/chromium/common/chromium` after the XDG profile root, preserving XDG cookie precedence. Explicit profile and database overrides still take priority.
+Linux Chromium discovery also checks `~/snap/chromium/common/chromium` after the XDG profile root, preserving XDG cookie precedence. Flatpak Chrome (`~/.var/app/com.google.Chrome/config/google-chrome`) and Flatpak Chromium (`~/.var/app/org.chromium.Chromium/config/chromium`) are checked after the native config root, so an XDG profile still wins when both exist. Explicit profile and database overrides still take priority.
 
 ## Selecting cookies and profiles
 
