@@ -82,7 +82,7 @@ Linux Chromium discovery also checks `~/snap/chromium/common/chromium` after the
 
 ## Selecting cookies and profiles
 
-`Get` matches cookie domains, paths, secure schemes, names, and expiry against the requested origins. The main options are:
+`Get` matches cookie domains, paths, secure schemes, names, and expiry against the requested origins. Secure cookies are also kept for `http` and `ws` on localhost and loopback addresses. Safari does not send those cookies on an insecure localhost, and neither does `Get`. The main options are:
 
 | Option | Purpose |
 | --- | --- |

@@ -1,6 +1,7 @@
 package sweetcookie
 
 import (
+	"net"
 	"strings"
 	"time"
 )
@@ -58,7 +59,7 @@ func cookieMatchesOrigin(c Cookie, o requestOrigin) bool {
 		return false
 	}
 
-	if c.Secure && o.scheme != "https" && o.scheme != "wss" {
+	if c.Secure && o.scheme != "https" && o.scheme != "wss" && !insecureLoopbackAllowsSecureCookie(c, o) {
 		return false
 	}
 
@@ -67,6 +68,25 @@ func cookieMatchesOrigin(c Cookie, o requestOrigin) bool {
 	}
 
 	return true
+}
+
+func insecureLoopbackAllowsSecureCookie(c Cookie, o requestOrigin) bool {
+	if c.Source.Browser == BrowserSafari {
+		return false
+	}
+	if o.scheme != "http" && o.scheme != "ws" {
+		return false
+	}
+	return requestHostIsLoopback(o.host)
+}
+
+func requestHostIsLoopback(host string) bool {
+	host = normalizeHost(host)
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func hostMatchesCookieDomain(host, cookieDomain string) bool {
