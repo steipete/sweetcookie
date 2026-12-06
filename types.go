@@ -102,6 +102,10 @@ type Cookie struct {
 
 	Expires *time.Time
 	Source  Source
+
+	// hostOnly is set from a browser store whose host has no leading dot.
+	// Inline cookies leave it false and still match subdomains.
+	hostOnly bool
 }
 
 // Result is returned by Get.

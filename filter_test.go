@@ -19,6 +19,45 @@ func TestCookieMatchesOrigin_DomainAndPathAndSecure(t *testing.T) {
 	}
 }
 
+func TestCookieMatchesOrigin_HostOnlyAndIP(t *testing.T) {
+	sub := requestOrigin{scheme: "https", host: "app.example.com", path: "/"}
+	hostOnly := Cookie{Name: "sid", Value: "x", Domain: "example.com", Path: "/", hostOnly: true}
+	if cookieMatchesOrigin(hostOnly, sub) {
+		t.Fatal("host-only cookie matched a subdomain")
+	}
+	exact := requestOrigin{scheme: "https", host: "example.com", path: "/"}
+	if !cookieMatchesOrigin(hostOnly, exact) {
+		t.Fatal("host-only cookie missed its own host")
+	}
+
+	ip := requestOrigin{scheme: "https", host: "127.0.0.1", path: "/"}
+	dotted := Cookie{Name: "sid", Value: "x", Domain: "0.0.1", Path: "/"}
+	if cookieMatchesOrigin(dotted, ip) {
+		t.Fatal("IP host matched a dotted suffix")
+	}
+}
+
+func TestFirefoxStoredHostOnlyDoesNotMatchSubdomain(t *testing.T) {
+	c, ok := firefoxRowToCookie(firefoxDB{}, firefoxRow{
+		host: "example.com", name: "sid", value: "x", path: "/",
+	})
+	if !ok || !c.hostOnly {
+		t.Fatalf("cookie %#v ok %v", c, ok)
+	}
+	if cookieMatchesOrigin(c, requestOrigin{scheme: "https", host: "app.example.com", path: "/"}) {
+		t.Fatal("firefox host-only cookie matched a subdomain")
+	}
+	domainCookie, ok := firefoxRowToCookie(firefoxDB{}, firefoxRow{
+		host: ".example.com", name: "sid", value: "x", path: "/",
+	})
+	if !ok || domainCookie.hostOnly {
+		t.Fatalf("domain cookie %#v ok %v", domainCookie, ok)
+	}
+	if !cookieMatchesOrigin(domainCookie, requestOrigin{scheme: "https", host: "app.example.com", path: "/"}) {
+		t.Fatal("firefox domain cookie missed a subdomain")
+	}
+}
+
 func TestFilterCookies_AllowlistAndExpiry(t *testing.T) {
 	expired := time.Now().Add(-time.Hour)
 	cookies := []Cookie{

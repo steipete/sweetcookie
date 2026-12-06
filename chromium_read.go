@@ -96,7 +96,7 @@ func chromiumRowToCookie(vendor chromiumVendor, st chromiumStore, row chromiumCo
 		}
 	}
 
-	domain := strings.TrimPrefix(row.hostKey, ".")
+	domain, hostOnly := domainFromStoredHost(row.hostKey)
 	sameSite := chromiumSameSiteFromInt(row.sameSite)
 	if row.path == "" {
 		row.path = "/"
@@ -106,6 +106,7 @@ func chromiumRowToCookie(vendor chromiumVendor, st chromiumStore, row chromiumCo
 		Name:     row.name,
 		Value:    value,
 		Domain:   domain,
+		hostOnly: hostOnly,
 		Path:     row.path,
 		Secure:   row.isSecure,
 		HTTPOnly: row.isHTTPOnly,

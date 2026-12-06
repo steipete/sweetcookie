@@ -1,6 +1,7 @@
 package sweetcookie
 
 import (
+	"net"
 	"strings"
 	"time"
 )
@@ -54,7 +55,7 @@ func cookieMatchesOrigin(c Cookie, o requestOrigin) bool {
 	if c.Domain == "" || o.host == "" {
 		return false
 	}
-	if !hostMatchesCookieDomain(o.host, c.Domain) {
+	if !hostMatchesCookieDomain(o.host, c.Domain, c.hostOnly) {
 		return false
 	}
 
@@ -69,7 +70,7 @@ func cookieMatchesOrigin(c Cookie, o requestOrigin) bool {
 	return true
 }
 
-func hostMatchesCookieDomain(host, cookieDomain string) bool {
+func hostMatchesCookieDomain(host, cookieDomain string, hostOnly bool) bool {
 	host = normalizeHost(host)
 	cookieDomain = normalizeHost(cookieDomain)
 	if host == "" || cookieDomain == "" {
@@ -78,7 +79,21 @@ func hostMatchesCookieDomain(host, cookieDomain string) bool {
 	if host == cookieDomain {
 		return true
 	}
+	if hostOnly || hostIsIP(host) || hostIsIP(cookieDomain) {
+		return false
+	}
 	return strings.HasSuffix(host, "."+cookieDomain)
+}
+
+func hostIsIP(host string) bool {
+	return net.ParseIP(strings.Trim(host, "[]")) != nil
+}
+
+// domainFromStoredHost keeps Chromium and Firefox's leading-dot flag.
+// A stored host with no leading dot is host-only and must not match subdomains.
+func domainFromStoredHost(raw string) (string, bool) {
+	raw = strings.TrimSpace(raw)
+	return normalizeHost(raw), !strings.HasPrefix(raw, ".")
 }
 
 func pathMatchesCookiePath(requestPath, cookiePath string) bool {

@@ -174,6 +174,65 @@ func assertTestChromiumCookies(t *testing.T, res Result) {
 	}
 }
 
+func TestGet_HostOnlyCookieDoesNotMatchSubdomain(t *testing.T) {
+	t.Setenv("GOOKIE_CHROME_SAFE_STORAGE_PASSWORD", "proof")
+	t.Setenv("GOOKIE_LINUX_KEYRING", "basic")
+
+	root := t.TempDir()
+	var userData string
+	switch runtime.GOOS {
+	case "windows":
+		t.Setenv("LOCALAPPDATA", root)
+		userData = filepath.Join(root, "Google", "Chrome", "User Data")
+	case "darwin":
+		t.Setenv("HOME", root)
+		userData = filepath.Join(root, "Library", "Application Support", "Google", "Chrome")
+	default:
+		t.Setenv("XDG_CONFIG_HOME", root)
+		t.Setenv("HOME", root)
+		userData = filepath.Join(root, "google-chrome")
+	}
+	if err := os.MkdirAll(userData, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	state := []byte(`{"profile":{"info_cache":{"Default":{"name":"Default"}}}}`)
+	if err := os.WriteFile(filepath.Join(userData, "Local State"), state, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	db := openTestSQLite(t, filepath.Join(userData, "Default", "Network", "Cookies"))
+	if _, err := db.Exec(`CREATE TABLE cookies(host_key TEXT, name TEXT, path TEXT, value TEXT, encrypted_value BLOB, expires_utc INTEGER, is_secure INTEGER, is_httponly INTEGER, samesite INTEGER)`); err != nil {
+		t.Fatal(err)
+	}
+	insert := `INSERT INTO cookies(host_key,name,path,value,encrypted_value,expires_utc,is_secure,is_httponly,samesite) VALUES(?,?,?,?,?,?,?,?,?)`
+	if _, err := db.Exec(insert, "example.com", "hostonly", "/", "local", nil, 0, 0, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(insert, ".example.com", "domaincookie", "/", "shared", nil, 0, 0, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := Get(context.Background(), Options{
+		URL:      "https://app.example.com/",
+		Browsers: []Browser{BrowserChrome},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, c := range res.Cookies {
+		got[c.Name] = c.Value
+	}
+	if _, ok := got["hostonly"]; ok {
+		t.Fatalf("host-only cookie returned for subdomain: %#v", got)
+	}
+	if got["domaincookie"] != "shared" {
+		t.Fatalf("domain cookie = %#v warnings=%v", got, res.Warnings)
+	}
+}
+
 func timeToChromiumExpiresUTC(t time.Time) int64 {
 	const unixEpochDiffMicros = int64(11644473600000000)
 	return unixEpochDiffMicros + (t.UnixNano() / 1000)

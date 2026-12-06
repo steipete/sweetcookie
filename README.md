@@ -82,7 +82,7 @@ Linux Chromium discovery also checks `~/snap/chromium/common/chromium` after the
 
 ## Selecting cookies and profiles
 
-`Get` matches cookie domains, paths, secure schemes, names, and expiry against the requested origins. The main options are:
+`Get` matches cookie domains, paths, secure schemes, names, and expiry against the requested origins. A browser host stored without a leading dot is host-only and matches that host exactly. IP addresses also match exactly. The main options are:
 
 | Option | Purpose |
 | --- | --- |
