@@ -48,7 +48,8 @@ func Get(ctx context.Context, opts Options) (Result, error) {
 	if len(browsers) == 0 {
 		browsers = DefaultBrowsers()
 	}
-	browsers = slices.Compact(browsers)
+	// Compact clears the tail of the backing array. Copy first so the caller's slice stays intact.
+	browsers = slices.Compact(slices.Clone(browsers))
 
 	var allCookies []Cookie
 	var warnings []string
