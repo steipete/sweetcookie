@@ -40,8 +40,13 @@ func chromiumOpenSnapshotReadOnly(ctx context.Context, dbPath string) (snapshotP
 	}
 
 	// If WAL mode is enabled, recent writes may live in sidecars.
-	_ = copyFileIfExists(dbPath+"-wal", target+"-wal")
-	_ = copyFileIfExists(dbPath+"-shm", target+"-shm")
+	// A missing sidecar is normal. A sidecar that exists but cannot be copied is not.
+	if err := copyFileIfExists(dbPath+"-wal", target+"-wal"); err != nil {
+		warnings = append(warnings, fmt.Sprintf("sweetcookie: failed to copy cookies DB WAL: %v", err))
+	}
+	if err := copyFileIfExists(dbPath+"-shm", target+"-shm"); err != nil {
+		warnings = append(warnings, fmt.Sprintf("sweetcookie: failed to copy cookies DB SHM: %v", err))
+	}
 
 	return target, cleanup, warnings, nil
 }
