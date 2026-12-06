@@ -70,12 +70,16 @@ func linuxChromiumSafeStoragePassword(vendor chromiumVendor, timeout time.Durati
 	case linuxKeyringBasic:
 		return "", nil
 	case linuxKeyringGnome:
-		if pw, err := keyring.Get(vendor.safeStorageService, vendor.safeStorageAccount); err == nil && strings.TrimSpace(pw) != "" {
+		pw, err := gnomeKeyringPassword(timeout,
+			func() (string, error) {
+				return keyring.Get(vendor.safeStorageService, vendor.safeStorageAccount)
+			},
+			func() (string, error) {
+				return linuxSecretToolLookup(timeout, vendor.safeStorageService, vendor.safeStorageAccount)
+			},
+		)
+		if err == nil && strings.TrimSpace(pw) != "" {
 			return strings.TrimSpace(pw), nil
-		}
-		pw, err := linuxSecretToolLookup(timeout, vendor.safeStorageService, vendor.safeStorageAccount)
-		if err == nil {
-			return pw, nil
 		}
 		warnings = append(warnings, "sweetcookie: failed to read Linux keyring via secret-tool; v11 cookies may be unavailable")
 		return "", warnings
