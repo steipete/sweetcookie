@@ -10,7 +10,7 @@ import (
 
 func TestSafariReadBinaryCookies_ContextCanceled(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "Cookies.binarycookies")
-	writeSafariBinaryCookies(t, p)
+	writeSafariBinaryCookies(t, p, ".ycombinator.com")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

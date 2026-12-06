@@ -89,8 +89,9 @@ func hostIsIP(host string) bool {
 	return net.ParseIP(strings.Trim(host, "[]")) != nil
 }
 
-// domainFromStoredHost keeps Chromium and Firefox's leading-dot flag.
-// A stored host with no leading dot is host-only and must not match subdomains.
+// domainFromStoredHost keeps the leading-dot flag used by Chromium, Firefox,
+// and Safari binary cookies. A stored host with no leading dot is host-only
+// and must not match subdomains.
 func domainFromStoredHost(raw string) (string, bool) {
 	raw = strings.TrimSpace(raw)
 	return normalizeHost(raw), !strings.HasPrefix(raw, ".")

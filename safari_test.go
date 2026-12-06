@@ -18,28 +18,54 @@ func TestGet_Safari_BinaryCookies(t *testing.T) {
 
 	dir := t.TempDir()
 	cookieFile := filepath.Join(dir, "Cookies.binarycookies")
-	writeSafariBinaryCookies(t, cookieFile)
+	writeSafariBinaryCookies(t, cookieFile, ".ycombinator.com")
 
+	res := safariGet(t, cookieFile, "https://news.ycombinator.com/")
+	if len(res.Cookies) != 1 {
+		t.Fatalf("want 1 cookie got %d (warnings=%v)", len(res.Cookies), res.Warnings)
+	}
+	got := res.Cookies[0]
+	if got.Name != "user" || got.Value != "abc" || got.Domain != "ycombinator.com" {
+		t.Fatalf("unexpected cookie: %#v", got)
+	}
+}
+
+func TestGet_Safari_HostOnlyBinaryCookie(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("Safari binarycookies only on darwin")
+	}
+
+	dir := t.TempDir()
+	cookieFile := filepath.Join(dir, "Cookies.binarycookies")
+	writeSafariBinaryCookies(t, cookieFile, "ycombinator.com")
+
+	sub := safariGet(t, cookieFile, "https://news.ycombinator.com/")
+	if len(sub.Cookies) != 0 {
+		t.Fatalf("host-only cookie matched a subdomain: %#v", sub.Cookies)
+	}
+
+	exact := safariGet(t, cookieFile, "https://ycombinator.com/")
+	if len(exact.Cookies) != 1 || exact.Cookies[0].Name != "user" || exact.Cookies[0].Value != "abc" {
+		t.Fatalf("exact host: %#v warnings=%v", exact.Cookies, exact.Warnings)
+	}
+}
+
+func safariGet(t *testing.T, cookieFile, rawURL string) Result {
+	t.Helper()
 	res, err := Get(context.Background(), Options{
-		URL:      "https://news.ycombinator.com/",
+		URL:      rawURL,
 		Browsers: []Browser{BrowserSafari},
 		Profiles: map[Browser]string{BrowserSafari: cookieFile},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Cookies) != 1 {
-		t.Fatalf("want 1 cookie got %d (warnings=%v)", len(res.Cookies), res.Warnings)
-	}
-	if res.Cookies[0].Name != "user" || res.Cookies[0].Value != "abc" {
-		t.Fatalf("unexpected cookie: %#v", res.Cookies[0])
-	}
+	return res
 }
 
-func writeSafariBinaryCookies(t *testing.T, path string) {
+func writeSafariBinaryCookies(t *testing.T, path, domain string) {
 	t.Helper()
 
-	domain := "ycombinator.com"
 	name := "user"
 	cookiePath := "/"
 	value := "abc"
