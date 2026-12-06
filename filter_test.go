@@ -77,6 +77,17 @@ func TestFilterCookies_AllowlistAndExpiry(t *testing.T) {
 	}
 }
 
+func TestDedupeCookies_HostOnlyIsDistinct(t *testing.T) {
+	cookies := []Cookie{
+		{Name: "sid", Domain: "example.com", Path: "/", Value: "host", hostOnly: true},
+		{Name: "sid", Domain: "example.com", Path: "/", Value: "domain"},
+	}
+	out := dedupeCookies(cookies)
+	if len(out) != 2 {
+		t.Fatalf("want host-only and domain cookies kept separate, got %d", len(out))
+	}
+}
+
 func TestDedupeCookies(t *testing.T) {
 	cookies := []Cookie{
 		{Name: "a", Domain: "example.com", Path: "/", Value: "1"},

@@ -10,7 +10,11 @@ func dedupeCookies(cookies []Cookie) []Cookie {
 	merged := make(map[string]Cookie, len(cookies))
 	out := make([]Cookie, 0, len(cookies))
 	for _, c := range cookies {
-		key := c.Name + "\x00" + c.Domain + "\x00" + c.Path + "\x00" + strconv.Itoa(c.Container.ID)
+		hostScope := "0"
+		if c.hostOnly {
+			hostScope = "1"
+		}
+		key := c.Name + "\x00" + c.Domain + "\x00" + c.Path + "\x00" + hostScope + "\x00" + strconv.Itoa(c.Container.ID)
 		if c.Container.ID != 0 {
 			containerScope := c.Source.StorePath
 			if containerScope == "" {
