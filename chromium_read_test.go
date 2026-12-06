@@ -207,3 +207,101 @@ func TestChromiumStoresForProfileDirPrefersNetworkCookies(t *testing.T) {
 		t.Fatalf("stores = %#v, want only %s", stores, legacy)
 	}
 }
+
+func TestGet_AutomaticDiscoveryPrefersNetworkCookies(t *testing.T) {
+	t.Setenv("GOOKIE_CHROME_SAFE_STORAGE_PASSWORD", "proof")
+	t.Setenv("GOOKIE_LINUX_KEYRING", "basic")
+
+	both := t.TempDir()
+	userData := chromeDiscoveryRoot(t, both)
+	writeChromeLocalState(t, userData)
+	writePlainCookieDB(t, filepath.Join(userData, "Default", "Network", "Cookies"), "sid", "current")
+	writePlainCookieDB(t, filepath.Join(userData, "Default", "Cookies"), "deleted_session", "old")
+
+	res, err := Get(context.Background(), Options{
+		URL:      "https://example.com/",
+		Browsers: []Browser{BrowserChrome},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := cookieNameValues(res)
+	if got["sid"] != "current" {
+		t.Fatalf("network cookie = %#v warnings=%v", got, res.Warnings)
+	}
+	if _, ok := got["deleted_session"]; ok {
+		t.Fatalf("legacy cookie was returned: %#v", got)
+	}
+
+	onlyLegacy := t.TempDir()
+	userData = chromeDiscoveryRoot(t, onlyLegacy)
+	writeChromeLocalState(t, userData)
+	writePlainCookieDB(t, filepath.Join(userData, "Default", "Cookies"), "legacy_only", "kept")
+
+	res, err = Get(context.Background(), Options{
+		URL:      "https://example.com/",
+		Browsers: []Browser{BrowserChrome},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = cookieNameValues(res)
+	if got["legacy_only"] != "kept" {
+		t.Fatalf("legacy-only cookie = %#v warnings=%v", got, res.Warnings)
+	}
+	if _, ok := got["sid"]; ok {
+		t.Fatalf("previous profile leaked: %#v", got)
+	}
+}
+
+func chromeDiscoveryRoot(t *testing.T, root string) string {
+	t.Helper()
+	switch runtime.GOOS {
+	case "windows":
+		t.Setenv("LOCALAPPDATA", root)
+		return filepath.Join(root, "Google", "Chrome", "User Data")
+	case "darwin":
+		t.Setenv("HOME", root)
+		return filepath.Join(root, "Library", "Application Support", "Google", "Chrome")
+	default:
+		t.Setenv("XDG_CONFIG_HOME", root)
+		t.Setenv("HOME", root)
+		return filepath.Join(root, "google-chrome")
+	}
+}
+
+func writeChromeLocalState(t *testing.T, userData string) {
+	t.Helper()
+	if err := os.MkdirAll(userData, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body := []byte(`{"profile":{"info_cache":{"Default":{"is_using_default_name":true,"name":"Default"}}}}`)
+	if err := os.WriteFile(filepath.Join(userData, "Local State"), body, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func writePlainCookieDB(t *testing.T, path, name, value string) {
+	t.Helper()
+	db := openTestSQLite(t, path)
+	if _, err := db.Exec(`CREATE TABLE cookies(host_key TEXT, name TEXT, path TEXT, value TEXT, encrypted_value BLOB, expires_utc INTEGER, is_secure INTEGER, is_httponly INTEGER, samesite INTEGER)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(
+		`INSERT INTO cookies(host_key,name,path,value,encrypted_value,expires_utc,is_secure,is_httponly,samesite) VALUES(?,?,?,?,?,?,?,?,?)`,
+		".example.com", name, "/", value, nil, 0, 0, 0, 0,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func cookieNameValues(res Result) map[string]string {
+	out := map[string]string{}
+	for _, c := range res.Cookies {
+		out[c.Name] = c.Value
+	}
+	return out
+}
