@@ -29,6 +29,7 @@ func readChromiumCookies(ctx context.Context, vendor chromiumVendor, profileOver
 	decrypt, decryptWarnings := chromiumDecryptor(vendor, stores, opts.Timeout)
 	warnings = append(warnings, decryptWarnings...)
 
+	sawV20 := false
 	var out []Cookie
 	for _, st := range stores {
 		snapshotPath, cleanup, snapWarnings, err := chromiumOpenSnapshotReadOnly(ctx, st.cookiesDB)
@@ -55,6 +56,10 @@ func readChromiumCookies(ctx context.Context, vendor chromiumVendor, profileOver
 			}
 
 			for _, row := range rows {
+				if !sawV20 && chromiumValueIsV20(row.encryptedValue) {
+					warnings = append(warnings, "sweetcookie: skipped app-bound v20 cookie values; pass them with inline cookies")
+					sawV20 = true
+				}
 				c, ok := chromiumRowToCookie(vendor, st, row, metaVersion, decrypt)
 				if !ok {
 					continue
@@ -65,6 +70,10 @@ func readChromiumCookies(ctx context.Context, vendor chromiumVendor, profileOver
 	}
 
 	return out, warnings, nil
+}
+
+func chromiumValueIsV20(encrypted []byte) bool {
+	return len(encrypted) >= 3 && string(encrypted[:3]) == "v20"
 }
 
 type chromiumDecryptFunc func(encrypted []byte, metaVersion int64) ([]byte, bool)

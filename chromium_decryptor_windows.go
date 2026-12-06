@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 	"unsafe"
 
@@ -39,7 +38,6 @@ func chromiumDecryptor(vendor chromiumVendor, stores []chromiumStore, _ time.Dur
 		return nil, []string{fmt.Sprintf("sweetcookie: %s master key read failed: %v", vendor.label, err)}
 	}
 
-	var warnedV20 sync.Once
 	return func(encrypted []byte, metaVersion int64) ([]byte, bool) {
 		if len(encrypted) < 3 {
 			return nil, false
@@ -54,8 +52,7 @@ func chromiumDecryptor(vendor chromiumVendor, stores []chromiumStore, _ time.Dur
 			return plain, true
 		}
 
-		if len(encrypted) >= 3 && string(encrypted[:3]) == "v20" {
-			warnedV20.Do(func() {})
+		if chromiumValueIsV20(encrypted) {
 			return nil, false
 		}
 

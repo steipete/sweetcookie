@@ -109,7 +109,7 @@ Chromium cookie decryption follows each platform's credential system:
 - On Windows, it unwraps the master key from `Local State` with DPAPI and decrypts AES-256-GCM values.
 - On Linux, it tries `go-keyring`, then `secret-tool` for GNOME or `kwallet-query` with `dbus-send` for KDE.
 
-On macOS and Linux, per-browser environment variables such as `GOOKIE_CHROME_SAFE_STORAGE_PASSWORD` and `GOOKIE_HELIUM_SAFE_STORAGE_PASSWORD` can supply the Safe Storage password for deterministic local tooling. Some recent Chromium builds on Windows use app-bound encryption that requires additional OS-specific access; use inline cookies when those values cannot be decrypted.
+On macOS and Linux, per-browser environment variables such as `GOOKIE_CHROME_SAFE_STORAGE_PASSWORD` and `GOOKIE_HELIUM_SAFE_STORAGE_PASSWORD` can supply the Safe Storage password for deterministic local tooling. Some recent Chromium builds on Windows use app-bound encryption (`v20`) that requires additional OS-specific access. `Get` skips those values and reports one warning. Use inline cookies when those values cannot be decrypted.
 
 Safari reads `Cookies.binarycookies` on macOS. Profile paths can be overridden through `Options.Profiles` when automatic discovery does not match the desired browser profile.
 
