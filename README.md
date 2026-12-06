@@ -106,7 +106,7 @@ Sweetcookie snapshots Chromium and Firefox cookie databases together with their 
 Chromium cookie decryption follows each platform's credential system:
 
 - On macOS, it reads the browser's Safe Storage password from Keychain and derives the legacy AES-128-CBC key.
-- On Windows, it unwraps the master key from `Local State` with DPAPI and decrypts AES-256-GCM values.
+- On Windows, it unwraps the master key from each user-data directory's `Local State` with DPAPI and decrypts that directory's AES-256-GCM values with that key.
 - On Linux, it tries `go-keyring`, then `secret-tool` for GNOME or `kwallet-query` with `dbus-send` for KDE.
 
 On macOS and Linux, per-browser environment variables such as `GOOKIE_CHROME_SAFE_STORAGE_PASSWORD` and `GOOKIE_HELIUM_SAFE_STORAGE_PASSWORD` can supply the Safe Storage password for deterministic local tooling. Some recent Chromium builds on Windows use app-bound encryption that requires additional OS-specific access; use inline cookies when those values cannot be decrypted.

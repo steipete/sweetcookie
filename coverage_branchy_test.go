@@ -51,7 +51,7 @@ func TestChromiumRowToCookie_Branches(t *testing.T) {
 		name:           "a",
 		value:          "",
 		encryptedValue: []byte("v10....."),
-	}, 0, func(_ []byte, _ int64) ([]byte, bool) { return []byte{0xff}, true })
+	}, 0, func(_ string, _ []byte, _ int64) ([]byte, bool) { return []byte{0xff}, true })
 	if ok {
 		t.Fatal("expected drop for invalid UTF-8")
 	}

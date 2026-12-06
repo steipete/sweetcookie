@@ -67,7 +67,7 @@ func readChromiumCookies(ctx context.Context, vendor chromiumVendor, profileOver
 	return out, warnings, nil
 }
 
-type chromiumDecryptFunc func(encrypted []byte, metaVersion int64) ([]byte, bool)
+type chromiumDecryptFunc func(userDataDir string, encrypted []byte, metaVersion int64) ([]byte, bool)
 
 func chromiumRowToCookie(vendor chromiumVendor, st chromiumStore, row chromiumCookieRow, metaVersion int64, decrypt chromiumDecryptFunc) (Cookie, bool) {
 	if row.name == "" {
@@ -79,7 +79,7 @@ func chromiumRowToCookie(vendor chromiumVendor, st chromiumStore, row chromiumCo
 
 	value := row.value
 	if value == "" && len(row.encryptedValue) > 0 && decrypt != nil {
-		if decrypted, ok := decrypt(row.encryptedValue, metaVersion); ok {
+		if decrypted, ok := decrypt(st.userData, row.encryptedValue, metaVersion); ok {
 			if decoded, ok := chromiumDecodeCookieValue(decrypted); ok {
 				value = decoded
 			}

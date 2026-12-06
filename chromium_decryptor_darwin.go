@@ -24,7 +24,7 @@ func chromiumDecryptor(vendor chromiumVendor, _ []chromiumStore, timeout time.Du
 	}
 
 	key := chromiumDeriveAESCBCKey(password, chromiumAESCBCIterationsMacOS)
-	return func(encrypted []byte, metaVersion int64) ([]byte, bool) {
+	return func(_ string, encrypted []byte, metaVersion int64) ([]byte, bool) {
 		plain, err := chromiumDecryptAESCBC(encrypted, key, metaVersion, true)
 		return plain, err == nil
 	}, nil

@@ -27,7 +27,7 @@ func chromiumDecryptor(vendor chromiumVendor, _ []chromiumStore, timeout time.Du
 	emptyKey := chromiumDeriveAESCBCKey("", chromiumAESCBCIterationsLinux)
 	v11Key := chromiumDeriveAESCBCKey(password, chromiumAESCBCIterationsLinux)
 
-	return func(encrypted []byte, metaVersion int64) ([]byte, bool) {
+	return func(_ string, encrypted []byte, metaVersion int64) ([]byte, bool) {
 		if len(encrypted) < 3 {
 			return nil, false
 		}
