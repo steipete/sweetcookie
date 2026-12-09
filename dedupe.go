@@ -19,11 +19,15 @@ func dedupeCookies(cookies []Cookie) []Cookie {
 		}
 		// A normal request sends the cookie that has no partition.
 		// A longer-lived partitioned row must not take its place.
-		if out[idx].partitionKey != "" && c.partitionKey == "" {
+		if out[idx].partitionKey != "" && c.partitionKey == "" && sameCookieSource(out[idx].Source, c.Source) {
 			out[idx] = c
 		}
 	}
 	return out
+}
+
+func sameCookieSource(a, b Source) bool {
+	return a.Browser == b.Browser && a.Profile == b.Profile && a.StorePath == b.StorePath
 }
 
 func cookieDedupeKey(c Cookie) string {

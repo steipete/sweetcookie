@@ -28,6 +28,17 @@ func TestDedupeCookies_PrefersUnpartitionedOverLaterPartition(t *testing.T) {
 	if len(only) != 1 || only[0].Value != "partitioned" {
 		t.Fatalf("only partitioned row must be kept, got %#v", only)
 	}
+
+	chrome := partitioned
+	chrome.Value = "chrome"
+	chrome.Source = Source{Browser: "chrome", Profile: "Default"}
+	firefox := plain
+	firefox.Value = "firefox"
+	firefox.Source = Source{Browser: "firefox", Profile: "default"}
+	across := dedupeCookies([]Cookie{chrome, firefox})
+	if len(across) != 1 || across[0].Value != "chrome" {
+		t.Fatalf("a later browser must not replace an earlier source, got %#v", across)
+	}
 }
 
 func TestGet_PrefersUnpartitionedCookie(t *testing.T) {
