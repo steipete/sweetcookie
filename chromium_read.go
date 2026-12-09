@@ -103,14 +103,15 @@ func chromiumRowToCookie(vendor chromiumVendor, st chromiumStore, row chromiumCo
 	}
 
 	return Cookie{
-		Name:     row.name,
-		Value:    value,
-		Domain:   domain,
-		Path:     row.path,
-		Secure:   row.isSecure,
-		HTTPOnly: row.isHTTPOnly,
-		SameSite: sameSite,
-		Expires:  expires,
+		Name:         row.name,
+		Value:        value,
+		Domain:       domain,
+		Path:         row.path,
+		Secure:       row.isSecure,
+		HTTPOnly:     row.isHTTPOnly,
+		SameSite:     sameSite,
+		Expires:      expires,
+		partitionKey: strings.TrimSpace(row.topFrameSiteKey),
 		Source: Source{
 			Browser:    vendor.browser,
 			Profile:    st.profile,

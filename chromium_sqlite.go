@@ -13,15 +13,16 @@ import (
 )
 
 type chromiumCookieRow struct {
-	hostKey        string
-	name           string
-	path           string
-	value          string
-	encryptedValue []byte
-	expiresUTC     int64
-	isSecure       bool
-	isHTTPOnly     bool
-	sameSite       int64
+	hostKey         string
+	name            string
+	path            string
+	value           string
+	encryptedValue  []byte
+	expiresUTC      int64
+	isSecure        bool
+	isHTTPOnly      bool
+	sameSite        int64
+	topFrameSiteKey string
 }
 
 func chromiumOpenSnapshotReadOnly(ctx context.Context, dbPath string) (snapshotPath string, cleanup func(), warnings []string, err error) {
@@ -80,12 +81,22 @@ func chromiumReadCookieRows(ctx context.Context, db *sql.DB, hosts []string) ([]
 		return nil, errors.New("nil db")
 	}
 
+	hasPartition, err := chromiumHasTopFrameSiteKey(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+
+	cols := "host_key, name, path, value, encrypted_value, expires_utc, is_secure, is_httponly, samesite"
+	if hasPartition {
+		cols += ", top_frame_site_key"
+	}
+
 	where, args := chromiumHostWhereClause(hosts)
 	query := strings.Join([]string{
-		`SELECT host_key, name, path, value, encrypted_value, expires_utc, is_secure, is_httponly, samesite`,
-		`FROM cookies`,
-		`WHERE (` + where + `)`,
-		`ORDER BY expires_utc DESC`,
+		"SELECT " + cols,
+		"FROM cookies",
+		"WHERE (" + where + ")",
+		"ORDER BY expires_utc DESC",
 	}, " ")
 
 	rows, err := db.QueryContext(ctx, query, args...)
@@ -102,8 +113,12 @@ func chromiumReadCookieRows(ctx context.Context, db *sql.DB, hosts []string) ([]
 		var secure sql.NullInt64
 		var httpOnly sql.NullInt64
 		var sameSite sql.NullInt64
-
-		if err := rows.Scan(&r.hostKey, &r.name, &r.path, &r.value, &encrypted, &expires, &secure, &httpOnly, &sameSite); err != nil {
+		var partition sql.NullString
+		dest := []any{&r.hostKey, &r.name, &r.path, &r.value, &encrypted, &expires, &secure, &httpOnly, &sameSite}
+		if hasPartition {
+			dest = append(dest, &partition)
+		}
+		if err := rows.Scan(dest...); err != nil {
 			return nil, err
 		}
 
@@ -116,6 +131,9 @@ func chromiumReadCookieRows(ctx context.Context, db *sql.DB, hosts []string) ([]
 		if sameSite.Valid {
 			r.sameSite = sameSite.Int64
 		}
+		if partition.Valid {
+			r.topFrameSiteKey = strings.TrimSpace(partition.String)
+		}
 
 		out = append(out, r)
 	}
@@ -123,6 +141,15 @@ func chromiumReadCookieRows(ctx context.Context, db *sql.DB, hosts []string) ([]
 		return nil, err
 	}
 	return out, nil
+}
+
+func chromiumHasTopFrameSiteKey(ctx context.Context, db *sql.DB) (bool, error) {
+	var n int
+	err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('cookies') WHERE name = ?`, "top_frame_site_key").Scan(&n)
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
 }
 
 func chromiumHostWhereClause(hosts []string) (string, []any) {

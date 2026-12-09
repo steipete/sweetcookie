@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -189,6 +190,25 @@ func firefoxContainerFromOriginAttributes(originAttributes string, names map[int
 	return Container{}
 }
 
+func firefoxPartitionKey(originAttributes string) string {
+	trimmed := strings.TrimPrefix(originAttributes, "^")
+	for _, part := range strings.Split(trimmed, "&") {
+		value, ok := strings.CutPrefix(part, "partitionKey=")
+		if !ok {
+			continue
+		}
+		if decoded, err := url.PathUnescape(value); err == nil {
+			value = decoded
+		}
+		value = strings.TrimSpace(value)
+		if value == "" || value == "null" || value == "(null)" {
+			return ""
+		}
+		return value
+	}
+	return ""
+}
+
 type firefoxRow struct {
 	host             string
 	name             string
@@ -288,15 +308,16 @@ func firefoxRowToCookie(db firefoxDB, r firefoxRow) (Cookie, bool) {
 	}
 
 	return Cookie{
-		Name:      r.name,
-		Value:     r.value,
-		Domain:    strings.TrimPrefix(r.host, "."),
-		Path:      r.path,
-		Secure:    r.isSecure,
-		HTTPOnly:  r.httpOnly,
-		SameSite:  chromiumSameSiteFromInt(r.sameSite),
-		Container: firefoxContainerFromOriginAttributes(r.originAttributes, db.containers),
-		Expires:   expires,
+		Name:         r.name,
+		Value:        r.value,
+		Domain:       strings.TrimPrefix(r.host, "."),
+		Path:         r.path,
+		Secure:       r.isSecure,
+		HTTPOnly:     r.httpOnly,
+		SameSite:     chromiumSameSiteFromInt(r.sameSite),
+		Container:    firefoxContainerFromOriginAttributes(r.originAttributes, db.containers),
+		Expires:      expires,
+		partitionKey: firefoxPartitionKey(r.originAttributes),
 		Source: Source{
 			Browser:   db.browser,
 			Profile:   db.profile,

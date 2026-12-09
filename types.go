@@ -102,6 +102,11 @@ type Cookie struct {
 
 	Expires *time.Time
 	Source  Source
+
+	// partitionKey is set when the browser stored this cookie in a
+	// partition (Firefox partitionKey or Chromium top_frame_site_key).
+	// Empty means a normal, unpartitioned cookie.
+	partitionKey string
 }
 
 // Result is returned by Get.
