@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 	"unsafe"
 
@@ -23,24 +22,26 @@ var chromiumDPAPIPrefix = [...]byte{
 } // 0x01000000D08C9DDF0115D1118C7A00C04FC297EB
 
 func chromiumDecryptor(vendor chromiumVendor, stores []chromiumStore, _ time.Duration) (chromiumDecryptFunc, []string) {
-	userDataDir := ""
+	hasUserData := false
 	for _, st := range stores {
 		if st.userData != "" {
-			userDataDir = st.userData
+			hasUserData = true
 			break
 		}
 	}
-	if userDataDir == "" {
+	if !hasUserData {
 		return nil, []string{fmt.Sprintf("sweetcookie: %s Local State path unavailable", vendor.label)}
 	}
 
-	key, err := chromiumWindowsMasterKey(userDataDir)
-	if err != nil {
-		return nil, []string{fmt.Sprintf("sweetcookie: %s master key read failed: %v", vendor.label, err)}
+	keys, warnings := chromiumMasterKeys(stores, chromiumWindowsMasterKey)
+	if len(keys) == 0 {
+		if len(warnings) == 0 {
+			warnings = []string{fmt.Sprintf("sweetcookie: %s master key read failed: no key", vendor.label)}
+		}
+		return nil, warnings
 	}
 
-	var warnedV20 sync.Once
-	return func(encrypted []byte, metaVersion int64) ([]byte, bool) {
+	return func(userDataDir string, encrypted []byte, metaVersion int64) ([]byte, bool) {
 		if len(encrypted) < 3 {
 			return nil, false
 		}
@@ -54,17 +55,12 @@ func chromiumDecryptor(vendor chromiumVendor, stores []chromiumStore, _ time.Dur
 			return plain, true
 		}
 
-		if len(encrypted) >= 3 && string(encrypted[:3]) == "v20" {
-			warnedV20.Do(func() {})
+		if chromiumValueIsV20(encrypted) {
 			return nil, false
 		}
 
-		plain, err := chromiumDecryptAES256GCM(encrypted, key, metaVersion)
-		if err != nil {
-			return nil, false
-		}
-		return plain, true
-	}, nil
+		return decryptChromiumWithStoreKey(keys, userDataDir, encrypted, metaVersion)
+	}, warnings
 }
 
 func chromiumWindowsMasterKey(userDataDir string) ([]byte, error) {

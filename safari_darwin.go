@@ -211,10 +211,12 @@ func safariReadCookie(r io.ReadSeeker, storePath string, isFallback bool) (Cooki
 		expires = &t
 	}
 
+	cookieDomain, hostOnly := domainFromStoredHost(domain)
 	c := Cookie{
 		Name:     name,
 		Value:    value,
-		Domain:   normalizeHost(domain),
+		Domain:   cookieDomain,
+		hostOnly: hostOnly,
 		Path:     path,
 		Secure:   (h.Flags & 1) != 0,
 		HTTPOnly: (h.Flags & 4) != 0,

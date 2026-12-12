@@ -287,10 +287,12 @@ func firefoxRowToCookie(db firefoxDB, r firefoxRow) (Cookie, bool) {
 		expires = &t
 	}
 
+	domain, hostOnly := domainFromStoredHost(r.host)
 	return Cookie{
 		Name:      r.name,
 		Value:     r.value,
-		Domain:    strings.TrimPrefix(r.host, "."),
+		Domain:    domain,
+		hostOnly:  hostOnly,
 		Path:      r.path,
 		Secure:    r.isSecure,
 		HTTPOnly:  r.httpOnly,
