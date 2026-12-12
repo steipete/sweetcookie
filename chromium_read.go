@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -29,6 +30,7 @@ func readChromiumCookies(ctx context.Context, vendor chromiumVendor, profileOver
 	decrypt, decryptWarnings := chromiumDecryptor(vendor, stores, opts.Timeout)
 	warnings = append(warnings, decryptWarnings...)
 
+	sawV20 := false
 	var out []Cookie
 	for _, st := range stores {
 		snapshotPath, cleanup, snapWarnings, err := chromiumOpenSnapshotReadOnly(ctx, st.cookiesDB)
@@ -55,6 +57,10 @@ func readChromiumCookies(ctx context.Context, vendor chromiumVendor, profileOver
 			}
 
 			for _, row := range rows {
+				if !sawV20 && chromiumValueIsV20(row.encryptedValue) {
+					warnings = append(warnings, "sweetcookie: skipped app-bound v20 cookie values; pass them with inline cookies")
+					sawV20 = true
+				}
 				c, ok := chromiumRowToCookie(vendor, st, row, metaVersion, decrypt)
 				if !ok {
 					continue
@@ -67,7 +73,11 @@ func readChromiumCookies(ctx context.Context, vendor chromiumVendor, profileOver
 	return out, warnings, nil
 }
 
-type chromiumDecryptFunc func(encrypted []byte, metaVersion int64) ([]byte, bool)
+func chromiumValueIsV20(encrypted []byte) bool {
+	return len(encrypted) >= 3 && string(encrypted[:3]) == "v20"
+}
+
+type chromiumDecryptFunc func(userDataDir string, encrypted []byte, metaVersion int64) ([]byte, bool)
 
 func chromiumRowToCookie(vendor chromiumVendor, st chromiumStore, row chromiumCookieRow, metaVersion int64, decrypt chromiumDecryptFunc) (Cookie, bool) {
 	if row.name == "" {
@@ -79,7 +89,7 @@ func chromiumRowToCookie(vendor chromiumVendor, st chromiumStore, row chromiumCo
 
 	value := row.value
 	if value == "" && len(row.encryptedValue) > 0 && decrypt != nil {
-		if decrypted, ok := decrypt(row.encryptedValue, metaVersion); ok {
+		if decrypted, ok := decrypt(st.userData, row.encryptedValue, metaVersion); ok {
 			if decoded, ok := chromiumDecodeCookieValue(decrypted); ok {
 				value = decoded
 			}
@@ -96,7 +106,7 @@ func chromiumRowToCookie(vendor chromiumVendor, st chromiumStore, row chromiumCo
 		}
 	}
 
-	domain := strings.TrimPrefix(row.hostKey, ".")
+	domain, hostOnly := domainFromStoredHost(row.hostKey)
 	sameSite := chromiumSameSiteFromInt(row.sameSite)
 	if row.path == "" {
 		row.path = "/"
@@ -106,6 +116,7 @@ func chromiumRowToCookie(vendor chromiumVendor, st chromiumStore, row chromiumCo
 		Name:     row.name,
 		Value:    value,
 		Domain:   domain,
+		hostOnly: hostOnly,
 		Path:     row.path,
 		Secure:   row.isSecure,
 		HTTPOnly: row.isHTTPOnly,
@@ -202,8 +213,28 @@ func chromiumResolveStoresFromUserDataDir(b Browser, userDataDir string) ([]chro
 		return chromiumProbeDefaultStores(b, userDataDir), []string{fmt.Sprintf("sweetcookie: failed to parse Local State (%s): %v", userDataDir, err)}
 	}
 
+	profDirs := make([]string, 0, len(localState.Profile.InfoCache))
+	for profDir := range localState.Profile.InfoCache {
+		profDirs = append(profDirs, profDir)
+	}
+	// InfoCache is a JSON object, so its map order changes between calls.
+	// The directory named Default is the profile Chrome creates first.
+	slices.SortFunc(profDirs, func(a, b string) int {
+		if a == b {
+			return 0
+		}
+		if a == "Default" {
+			return -1
+		}
+		if b == "Default" {
+			return 1
+		}
+		return strings.Compare(a, b)
+	})
+
 	var out []chromiumStore
-	for profDir, prof := range localState.Profile.InfoCache {
+	for _, profDir := range profDirs {
+		prof := localState.Profile.InfoCache[profDir]
 		out = append(out, chromiumStoresForProfileDir(b, userDataDir, profDir, prof.Name, prof.IsUsingDefaultName)...)
 	}
 	return out, nil
@@ -215,22 +246,26 @@ func chromiumProbeDefaultStores(b Browser, userDataDir string) []chromiumStore {
 
 func chromiumStoresForProfileDir(b Browser, userDataDir string, profDir string, profName string, isDefault bool) []chromiumStore {
 	_ = b
-	var out []chromiumStore
-	candidates := []string{
-		filepath.Join(userDataDir, profDir, "Network", "Cookies"),
-		filepath.Join(userDataDir, profDir, "Cookies"),
+	profileDir := filepath.Join(userDataDir, profDir)
+	network := filepath.Join(profileDir, "Network", "Cookies")
+	legacy := filepath.Join(profileDir, "Cookies")
+	// NetworkDataMigrated commits Chromium's migration. Before it exists, an old
+	// database wins over a possibly incomplete copy in Network/Cookies.
+	candidates := []string{network}
+	if !fileExists(filepath.Join(profileDir, "Network", "NetworkDataMigrated")) && fileExists(legacy) {
+		candidates = []string{legacy}
 	}
 	for _, p := range candidates {
 		if fileExists(p) {
-			out = append(out, chromiumStore{
+			return []chromiumStore{{
 				cookiesDB: p,
 				userData:  userDataDir,
 				profile:   profName,
 				isDefault: isDefault,
-			})
+			}}
 		}
 	}
-	return out
+	return nil
 }
 
 func chromiumResolveStoreFromOverride(b Browser, override string) ([]chromiumStore, []string) {
@@ -260,24 +295,7 @@ func chromiumResolveStoreFromOverride(b Browser, override string) ([]chromiumSto
 }
 
 func chromiumResolveFromProfileDir(b Browser, profileDir string) []chromiumStore {
-	_ = b
-	// Profile dir contains `Cookies` or `Network/Cookies`.
-	candidates := []string{
-		filepath.Join(profileDir, "Network", "Cookies"),
-		filepath.Join(profileDir, "Cookies"),
-	}
-	for _, p := range candidates {
-		if fileExists(p) {
-			userData := filepath.Dir(profileDir)
-			return []chromiumStore{{
-				cookiesDB: p,
-				userData:  userData,
-				profile:   filepath.Base(profileDir),
-				isDefault: false,
-			}}
-		}
-	}
-	return nil
+	return chromiumStoresForProfileDir(b, filepath.Dir(profileDir), filepath.Base(profileDir), filepath.Base(profileDir), false)
 }
 
 func chromiumResolveFromCookiesDBPath(b Browser, cookiesDBPath string) ([]chromiumStore, []string) {

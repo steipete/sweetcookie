@@ -78,11 +78,11 @@ result, err := sweetcookie.Get(context.Background(), sweetcookie.Options{
 
 Helium is not part of `DefaultBrowsers()`; request it with `BrowserHelium`. Linux Firefox discovery checks the legacy `~/.mozilla/firefox` root first, then Snap, Flatpak, and XDG configuration roots; duplicate cookies keep legacy precedence. `XDG_CONFIG_HOME` must be absolute, otherwise `~/.config` is used. Firefox Multi-Account Container metadata is exposed through `Cookie.Container`: `ID` is Firefox's `userContextId`, and `Name` comes from `containers.json`. Cookies from different containers remain distinct.
 
-Linux Chromium discovery also checks `~/snap/chromium/common/chromium` after the XDG profile root, preserving XDG cookie precedence. Explicit profile and database overrides still take priority.
+Linux Chromium discovery checks native profiles before Snap Chromium and Flatpak Chrome/Chromium roots, preserving native cookie precedence. Explicit profile and database overrides still take priority.
 
 ## Selecting cookies and profiles
 
-`Get` matches cookie domains, paths, secure schemes, names, and expiry against the requested origins. The main options are:
+`Get` matches stored host-only cookies to the exact host and leading-dot domain cookies to subdomains. It matches cookie domains, paths, secure schemes, names, and expiry against the requested origins. A browser host stored without a leading dot is host-only and matches that host exactly. IP addresses also match exactly. The main options are:
 
 | Option | Purpose |
 | --- | --- |
@@ -101,15 +101,15 @@ Inline input accepts either a cookie array or an object with a `cookies` array. 
 
 ## Browser access
 
-Sweetcookie snapshots Chromium and Firefox cookie databases together with their WAL sidecars before reading, so the original browser data stays untouched.
+Sweetcookie snapshots Chromium and Firefox cookie databases together with their WAL sidecars before reading, so the original browser data stays untouched. Chromium discovery respects the migration checkpoint when both legacy and Network cookie stores exist.
 
 Chromium cookie decryption follows each platform's credential system:
 
 - On macOS, it reads the browser's Safe Storage password from Keychain and derives the legacy AES-128-CBC key.
-- On Windows, it unwraps the master key from `Local State` with DPAPI and decrypts AES-256-GCM values.
-- On Linux, it tries `go-keyring`, then `secret-tool` for GNOME or `kwallet-query` with `dbus-send` for KDE.
+- On Windows, it unwraps each user-data directory's master key from `Local State` with DPAPI and decrypts AES-256-GCM values.
+- On Linux, GNOME uses bounded `go-keyring` and Safe Storage service/account lookups. KDE uses `kwallet-query` with `dbus-send`.
 
-On macOS and Linux, per-browser environment variables such as `GOOKIE_CHROME_SAFE_STORAGE_PASSWORD` and `GOOKIE_HELIUM_SAFE_STORAGE_PASSWORD` can supply the Safe Storage password for deterministic local tooling. Some recent Chromium builds on Windows use app-bound encryption that requires additional OS-specific access; use inline cookies when those values cannot be decrypted.
+On macOS and Linux, per-browser environment variables such as `GOOKIE_CHROME_SAFE_STORAGE_PASSWORD` and `GOOKIE_HELIUM_SAFE_STORAGE_PASSWORD` can supply the Safe Storage password for deterministic local tooling. Some recent Chromium builds on Windows use app-bound encryption that requires additional OS-specific access; `Get` reports skipped app-bound `v20` values once; use inline cookies when those values cannot be decrypted.
 
 Safari reads `Cookies.binarycookies` on macOS. Profile paths can be overridden through `Options.Profiles` when automatic discovery does not match the desired browser profile.
 
@@ -123,7 +123,7 @@ make ci
 `make ci` checks formatting, lint, tests, and the 90% macOS coverage threshold.
 On Linux and Windows, run `make fmt-check lint test`; the cross-platform CI runs
 those checks while macOS enforces the coverage threshold.
-Development, CI, and release verification use the patched Go 1.27.4 toolchain. CI tests
+Development, CI, and release verification use the patched Go 1.27.5 toolchain. CI tests
 macOS 27 (`xcode-27`), Windows, and Linux. The module retains Go 1.25.0 as its supported
 source minimum.
 

@@ -18,15 +18,22 @@ func chromiumUserDataDirs(b Browser) []string {
 		BrowserFirefox, BrowserZen, BrowserFloorp, BrowserWaterfox, BrowserLibreWolf, BrowserSafari:
 		return nil
 	case BrowserChrome:
-		return []string{
+		dirs := []string{
 			filepath.Join(base, "google-chrome"),
 			filepath.Join(base, "google-chrome-beta"),
 			filepath.Join(base, "google-chrome-unstable"),
 		}
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			dirs = append(dirs, filepath.Join(home, ".var", "app", "com.google.Chrome", "config", "google-chrome"))
+		}
+		return dirs
 	case BrowserChromium:
 		dirs := []string{filepath.Join(base, "chromium")}
 		if home, err := os.UserHomeDir(); err == nil && home != "" {
-			dirs = append(dirs, filepath.Join(home, "snap", "chromium", "common", "chromium"))
+			dirs = append(dirs,
+				filepath.Join(home, "snap", "chromium", "common", "chromium"),
+				filepath.Join(home, ".var", "app", "org.chromium.Chromium", "config", "chromium"),
+			)
 		}
 		return dirs
 	case BrowserEdge:

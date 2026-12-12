@@ -27,7 +27,7 @@ func chromiumDecryptor(vendor chromiumVendor, _ []chromiumStore, timeout time.Du
 	emptyKey := chromiumDeriveAESCBCKey("", chromiumAESCBCIterationsLinux)
 	v11Key := chromiumDeriveAESCBCKey(password, chromiumAESCBCIterationsLinux)
 
-	return func(encrypted []byte, metaVersion int64) ([]byte, bool) {
+	return func(_ string, encrypted []byte, metaVersion int64) ([]byte, bool) {
 		if len(encrypted) < 3 {
 			return nil, false
 		}
@@ -70,12 +70,14 @@ func linuxChromiumSafeStoragePassword(vendor chromiumVendor, timeout time.Durati
 	case linuxKeyringBasic:
 		return "", nil
 	case linuxKeyringGnome:
-		if pw, err := keyring.Get(vendor.safeStorageService, vendor.safeStorageAccount); err == nil && strings.TrimSpace(pw) != "" {
+		pw, err := gnomeKeyringPassword(timeout,
+			func() (string, error) { return keyring.Get(vendor.safeStorageService, vendor.safeStorageAccount) },
+			func() (string, error) {
+				return linuxSecretToolLookup(timeout, vendor.safeStorageService, vendor.safeStorageAccount)
+			},
+		)
+		if err == nil && strings.TrimSpace(pw) != "" {
 			return strings.TrimSpace(pw), nil
-		}
-		pw, err := linuxSecretToolLookup(timeout, vendor.safeStorageService, vendor.safeStorageAccount)
-		if err == nil {
-			return pw, nil
 		}
 		warnings = append(warnings, "sweetcookie: failed to read Linux keyring via secret-tool; v11 cookies may be unavailable")
 		return "", warnings
@@ -126,7 +128,11 @@ func linuxSecretToolLookup(timeout time.Duration, service string, account string
 	if err != nil {
 		return "", err
 	}
-	return strings.TrimSpace(stdout), nil
+	password := strings.TrimSpace(stdout)
+	if password == "" {
+		return "", fmt.Errorf("secret-tool returned an empty password")
+	}
+	return password, nil
 }
 
 func linuxKWalletLookup(timeout time.Duration, service string, account string) (string, error) {

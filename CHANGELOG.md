@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Use Go 1.27.5 for development, CI, and release verification to fix reachable JSON decoding memory exhaustion (GO-2026-7038), retaining the Go 1.25 module minimum.
+
+- Preserve caller browser selections, prefer live Chromium cookie databases, and make profile precedence deterministic. Thanks @SebTardif (#19, #21, #24).
+- Preserve host-only cookie scope and report skipped app-bound cookies and failed snapshot sidecars. Thanks @SebTardif (#20, #26, #27).
+- Bound outstanding Linux keyring requests, and discover Flatpak Chromium profiles after native profiles. Thanks @SebTardif (#22, #25).
+- Decrypt Windows cookie stores using their own user-data directory keys. Thanks @SebTardif (#28).
+
 ## v0.2.0 - 2026-12-05
 
 **Highlights:** Discover Linux Snap Chromium profiles, improve security with Safari cookie-count validation, and update SQLite and the Go toolchain.
